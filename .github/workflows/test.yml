@@ -1,0 +1,35 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    # Everything but the thin layer that calls Apple's audit.
+    runs-on: ubuntu-latest
+    container: swift:6.2-noble
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test
+
+  apple:
+    # Does that layer compile? Started by hand. Apple's audit itself needs a running app, so no test here runs it.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift --version && swift test
+      - name: Build for iOS
+        run: xcodebuild build -quiet -scheme AuditBaselineXCTest -destination 'generic/platform=iOS Simulator' -skipPackagePluginValidation
